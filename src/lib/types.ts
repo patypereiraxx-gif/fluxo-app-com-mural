@@ -9,6 +9,14 @@ export interface User {
   xp: number;
   badges: Badge[];
   streak: number;
+  coins: number; // Moedas virtuais
+  isPremium: boolean; // Status de assinatura
+  premiumUntil?: string; // Data de expiração da assinatura
+  purchasedItems: string[]; // IDs dos itens comprados
+  trialStartedAt?: string; // Início do período de teste gratuito
+  trialUsedMinutes?: number; // Minutos já utilizados do teste
+  subscriptionId?: string; // ID da assinatura no Stripe
+  subscriptionStatus?: 'active' | 'canceled' | 'past_due'; // Status da assinatura
 }
 
 export interface Badge {
@@ -17,6 +25,7 @@ export interface Badge {
   description: string;
   icon: string;
   unlockedAt: string;
+  isPremium?: boolean; // Badge exclusiva para premium
 }
 
 export interface DailyChecklist {
@@ -57,6 +66,7 @@ export interface Mission {
   completed: boolean;
   progress: number;
   target: number;
+  isPremium?: boolean; // Missão exclusiva para premium
 }
 
 export interface Notification {
@@ -80,4 +90,53 @@ export interface Certificate {
     averageCalories: number;
     badges: number;
   };
+}
+
+// Novos tipos para sistema de pagamentos
+
+export interface Subscription {
+  id: string;
+  name: string;
+  price: number;
+  benefits: string[];
+  popular?: boolean;
+}
+
+export interface ShopItem {
+  id: string;
+  type: 'coins' | 'theme' | 'avatar' | 'mission' | 'certificate';
+  name: string;
+  description: string;
+  price: number;
+  icon: string;
+  value?: number; // Para pacotes de moedas
+  isPremiumOnly?: boolean;
+}
+
+export interface Purchase {
+  id: string;
+  userId: string;
+  itemId: string;
+  itemType: string;
+  amount: number;
+  purchasedAt: string;
+}
+
+export interface Theme {
+  id: string;
+  name: string;
+  colors: {
+    primary: string;
+    secondary: string;
+    accent: string;
+  };
+  isPremium: boolean;
+}
+
+export interface Avatar {
+  id: string;
+  name: string;
+  image: string;
+  rarity: 'comum' | 'raro' | 'épico' | 'lendário';
+  isPremium: boolean;
 }

@@ -40,6 +40,9 @@ export default function Home() {
         xp: 0,
         badges: [],
         streak: 0,
+        coins: 0,
+        isPremium: false,
+        purchasedItems: [],
       };
       
       saveUser(user);
@@ -71,6 +74,9 @@ export default function Home() {
           unlockedAt: new Date().toISOString(),
         }],
         streak: 0,
+        coins: 50, // Moedas iniciais de boas-vindas
+        isPremium: false,
+        purchasedItems: [],
       };
       
       saveUser(user);

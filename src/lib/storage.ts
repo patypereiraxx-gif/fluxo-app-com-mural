@@ -1,5 +1,5 @@
 // Sistema de armazenamento local para o app
-import { User, DailyChecklist, MuralPost, Mission, Notification, Certificate } from './types';
+import { User, DailyChecklist, MuralPost, Mission, Notification, Certificate, Purchase, ShopItem } from './types';
 
 const STORAGE_KEYS = {
   USER: 'nutri_user',
@@ -8,7 +8,12 @@ const STORAGE_KEYS = {
   MISSIONS: 'nutri_missions',
   NOTIFICATIONS: 'nutri_notifications',
   CERTIFICATES: 'nutri_certificates',
+  PURCHASES: 'nutri_purchases',
 };
+
+// Constantes do período de teste
+const TRIAL_DURATION_HOURS = 5;
+const TRIAL_DURATION_MINUTES = TRIAL_DURATION_HOURS * 60;
 
 // User Management
 export const saveUser = (user: User) => {
@@ -29,6 +34,154 @@ export const logout = () => {
   if (typeof window !== 'undefined') {
     localStorage.removeItem(STORAGE_KEYS.USER);
   }
+};
+
+// Trial Management
+export const startTrial = () => {
+  const user = getUser();
+  if (user && !user.trialStartedAt) {
+    user.trialStartedAt = new Date().toISOString();
+    user.trialUsedMinutes = 0;
+    saveUser(user);
+  }
+};
+
+export const updateTrialUsage = () => {
+  const user = getUser();
+  if (user && user.trialStartedAt && !user.isPremium) {
+    const startTime = new Date(user.trialStartedAt).getTime();
+    const currentTime = new Date().getTime();
+    const minutesUsed = Math.floor((currentTime - startTime) / (1000 * 60));
+    user.trialUsedMinutes = minutesUsed;
+    saveUser(user);
+  }
+};
+
+export const getTrialStatus = (): {
+  isActive: boolean;
+  minutesRemaining: number;
+  hoursRemaining: number;
+  expired: boolean;
+} => {
+  const user = getUser();
+  
+  if (!user) {
+    return { isActive: false, minutesRemaining: 0, hoursRemaining: 0, expired: true };
+  }
+
+  // Se é premium, não precisa de trial
+  if (user.isPremium) {
+    return { isActive: false, minutesRemaining: 0, hoursRemaining: 0, expired: false };
+  }
+
+  // Se nunca iniciou o trial
+  if (!user.trialStartedAt) {
+    return { isActive: true, minutesRemaining: TRIAL_DURATION_MINUTES, hoursRemaining: TRIAL_DURATION_HOURS, expired: false };
+  }
+
+  // Calcular tempo usado
+  const startTime = new Date(user.trialStartedAt).getTime();
+  const currentTime = new Date().getTime();
+  const minutesUsed = Math.floor((currentTime - startTime) / (1000 * 60));
+  const minutesRemaining = Math.max(0, TRIAL_DURATION_MINUTES - minutesUsed);
+  const hoursRemaining = Math.floor(minutesRemaining / 60);
+  const expired = minutesRemaining <= 0;
+
+  return {
+    isActive: !expired,
+    minutesRemaining,
+    hoursRemaining,
+    expired,
+  };
+};
+
+export const hasAccess = (): boolean => {
+  const user = getUser();
+  if (!user) return false;
+
+  // Se é premium, tem acesso
+  if (checkPremiumStatus()) return true;
+
+  // Verificar trial
+  const trialStatus = getTrialStatus();
+  return trialStatus.isActive && !trialStatus.expired;
+};
+
+// Coins Management
+export const addCoins = (amount: number) => {
+  const user = getUser();
+  if (user) {
+    user.coins = (user.coins || 0) + amount;
+    saveUser(user);
+  }
+};
+
+export const removeCoins = (amount: number): boolean => {
+  const user = getUser();
+  if (user && user.coins >= amount) {
+    user.coins -= amount;
+    saveUser(user);
+    return true;
+  }
+  return false;
+};
+
+// Premium Management
+export const activatePremium = (months: number = 1) => {
+  const user = getUser();
+  if (user) {
+    const now = new Date();
+    const expirationDate = new Date(now.setMonth(now.getMonth() + months));
+    user.isPremium = true;
+    user.premiumUntil = expirationDate.toISOString();
+    saveUser(user);
+  }
+};
+
+export const checkPremiumStatus = (): boolean => {
+  const user = getUser();
+  if (user && user.isPremium && user.premiumUntil) {
+    const now = new Date();
+    const expiration = new Date(user.premiumUntil);
+    if (now > expiration) {
+      user.isPremium = false;
+      saveUser(user);
+      return false;
+    }
+    return true;
+  }
+  return false;
+};
+
+// Purchase Management
+export const savePurchase = (purchase: Purchase) => {
+  if (typeof window !== 'undefined') {
+    const purchases = getPurchases();
+    purchases.push(purchase);
+    localStorage.setItem(STORAGE_KEYS.PURCHASES, JSON.stringify(purchases));
+    
+    // Adicionar item à lista de comprados do usuário
+    const user = getUser();
+    if (user) {
+      if (!user.purchasedItems) user.purchasedItems = [];
+      user.purchasedItems.push(purchase.itemId);
+      saveUser(user);
+    }
+  }
+};
+
+export const getPurchases = (userId?: string): Purchase[] => {
+  if (typeof window !== 'undefined') {
+    const data = localStorage.getItem(STORAGE_KEYS.PURCHASES);
+    const purchases = data ? JSON.parse(data) : [];
+    return userId ? purchases.filter((p: Purchase) => p.userId === userId) : purchases;
+  }
+  return [];
+};
+
+export const hasItem = (itemId: string): boolean => {
+  const user = getUser();
+  return user?.purchasedItems?.includes(itemId) || false;
 };
 
 // Checklist Management
